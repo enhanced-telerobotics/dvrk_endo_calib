@@ -21,6 +21,7 @@ setup(
         'console_scripts': [
             'workspace_collect = dvrk_endo_calib.workspace_collect:main',
             'image_collect = dvrk_endo_calib.image_collect:main',
+            'board_calibrate = dvrk_endo_calib.board_calibrate:main',
         ],
     },
 )

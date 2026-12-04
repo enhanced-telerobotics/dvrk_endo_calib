@@ -18,16 +18,14 @@ from sensor_msgs.msg import CompressedImage, JointState
 from std_msgs.msg import Empty
 import yaml
 
+from dvrk_utils.endoscope import EYES, IMAGE_TOPICS
+
 from .workspace import (
-    JOINT_TOLERANCES, Workspace, at_position, config_dir, latest_workspace, positive_float, stamp_ns,
-    timestamp, valid_position,
+    JOINT_TOLERANCES, Workspace, at_position, config_dir, latest_workspace, positive_float,
+    stamp_ns, timestamp, valid_position,
 )
 
 
-EYES = ('left', 'right')
-IMAGE_TOPICS = {
-    eye: f'/stereo_source/{eye}/camera/image_raw/compressed' for eye in EYES
-}
 DEFAULT_CHECKERBOARD = (12, 9)
 # The lab's Si ECM can settle roughly 0.01 rad off its roll setpoint.
 CAPTURE_JOINT_TOLERANCES = (*JOINT_TOLERANCES[:3], 0.02)
@@ -41,8 +39,8 @@ class UnusableCapture(RuntimeError):
 
 
 class ImageCollector(Node):
-    def __init__(self, workspace, max_skew):
-        super().__init__('image_collect')
+    def __init__(self, workspace, max_skew, *, node_name='image_collect'):
+        super().__init__(node_name)
         self.workspace = workspace
         self.max_skew_ns = round(max_skew * 1_000_000_000)
         self.state = None
@@ -221,6 +219,9 @@ class ImageCollector(Node):
         for frames in self.frames.values():
             frames.clear()
 
+    def capture_ready(self):
+        return self.pair is not None
+
     def capture(self, target, timeout):
         self.start_capture()
 
@@ -231,11 +232,13 @@ class ImageCollector(Node):
             self.check_joint_order()
             if not at_position(self.joints.position, target, CAPTURE_JOINT_TOLERANCES):
                 raise UnusableCapture('ECM left the target position during capture.')
-            return self.pair is not None
+            return self.capture_ready()
 
         self.wait_until(pair_is_ready, timeout,
-                        'No fresh timestamp-matched stereo pair after the ECM settled.')
+                        self.capture_timeout_message)
         return self.pair
+
+    capture_timeout_message = 'No fresh timestamp-matched stereo pair after the ECM settled.'
 
     def stop_pending_move(self):
         if self.motion_pending and rclpy.ok():

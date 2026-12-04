@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
 import math
+import os
 from pathlib import Path
 import random
 from tempfile import TemporaryDirectory
@@ -110,9 +111,11 @@ class Workspace:
 
 
 def latest_workspace():
-    path = max(config_dir().glob('workspace_*.json'), default=None)
+    interim = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'dvrk_utils'
+    paths = (path for folder in (config_dir(), interim) for path in folder.glob('workspace_*.json'))
+    path = max(paths, key=lambda path: path.name, default=None)
     if path is None:
         raise FileNotFoundError(
-            f'No workspace found in {config_dir()}. Run workspace_collect first.'
+            f'No workspace found in {config_dir()} or {interim}. Run workspace_collect first.'
         )
     return path
