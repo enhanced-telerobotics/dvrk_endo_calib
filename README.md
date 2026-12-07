@@ -66,23 +66,37 @@ save2yaml(stereoParams, runDir);
 
 ## Calibrate the breadboard in ECM_base
 
-Place the four painted ring markers on a 25 mm hole-grid rectangle and seat the ArUco holder upright. The long edge sets X and the short edge sets Y. The default ArUco setup is an 18 mm `DICT_4X4_50` tag with ID 10–15, mounted 90° clockwise as in the ID 14 fixture. In an upright view of the fixture, +X points left, +Y points down, and +Z points out of the board. The circle rectangle determines the axes and its diagonal intersection determines the origin before applying offsets. The ArUco pose resolves the axis signs.
-
-Start the calibrated raw stereo publishers and the dVRK ROS bridge. Home and enable the ECM, release the clutch, and use waypoints with a clear path and all five markers visible in both eyes. Capture new waypoints with `workspace_collect` or select an existing workspace with `--workspace`.
+Start the calibrated raw stereo publishers and the dVRK ROS bridge. Home and enable the ECM, release the clutch, and use waypoints with a clear path and all markers for your target visible in both eyes. Capture waypoints with `workspace_collect` or select an existing workspace with `--workspace`. Run the command for your target.
 
 ~~~bash
-ros2 run dvrk_endo_calib board_calibrate
-ros2 run dvrk_endo_calib board_calibrate --offset-mm -25 62.5
+ros2 run dvrk_endo_calib board_calibrate        # One large ArUco marker
+ros2 run dvrk_endo_calib board_calibrate_rings  # Four rings and one ArUco marker
 ~~~
 
-`--rectangle-holes 3 2` means the circle centers span 75 × 50 mm. Omit it to infer the spacing from stereo. `--offset-mm X Y` gives the direction and distance **from** the rectangle cross center **to** the desired board hole in board coordinates. The default is `0 0`. The origin is lowered 4 mm from the painted faces to the board surface. Set `--marker-height-mm` for a different face height.
+Both commands accept `--offset-mm X Y` to shift `Center` from the target's default origin along the board axes and `--marker-height-mm` to set the marker face height above the breadboard surface. Use `--count` to change the number of valid samples and `--output-dir` to select where runs are saved.
 
-The command shuffles the saved waypoints and collects ten valid samples by default. Each sample includes both compressed raw images, each eye's calibration, and a time-matched `/ECM/local/measured_cp` pose in `ECM_base`. Use `--pose-topic` to select another pose topic with the expected reference frame. The stereo calibration must include the baseline in the `CameraInfo` projection matrices. The measured ECM tip is the midpoint of the calibrated optical centers. The default optical-to-tip rotation is 180° about Z, converting the raw left camera's right/down/forward axes to the dVRK lens frame's left/up/forward axes. Use `--tip-rpy-deg ROLL PITCH YAW` for a different known rotation.
+Both commands shuffle the saved waypoints and collect ten valid samples by default. Each sample includes both compressed raw images, each eye's calibration, and a time-matched `/ECM/local/measured_cp` pose in `ECM_base`. Use `--pose-topic` to select another pose topic with the expected reference frame. The stereo calibration must include the baseline in the `CameraInfo` projection matrices. The measured ECM tip is the midpoint of the calibrated optical centers. The default optical-to-tip rotation is 180° about Z, converting the raw left camera's right/down/forward axes to the dVRK lens frame's left/up/forward axes. Use `--tip-rpy-deg ROLL PITCH YAW` for a different known rotation.
 
-The fit updates `~/.ros/tf_static/ECM_base_T_Center.npy`. The matrix maps homogeneous `Center` coordinates to `ECM_base` in meters. The samples and `result.yaml` are saved under `~/.config/dvrk_endo_calib/board_calibrations/<timestamp>/`. The YAML records the transform, fitted rectangle size, inlier samples, and reprojection RMS.
+The fit updates `~/.ros/tf_static/ECM_base_T_Center.npy`. The matrix maps homogeneous `Center` coordinates to `ECM_base` in meters. By default, the samples and `result.yaml` are saved under `~/.config/dvrk_endo_calib/board_calibrations/<timestamp>/`. The YAML records the target, transform, sample indices, and reprojection RMS. The four-ring fit also records the fitted rectangle size.
 
 Start or restart the static publisher after calibration so it loads the updated transform as `ECM_base` → `Center`.
 
 ~~~bash
 ros2 launch dvrk_utils static_publisher.launch.py
 ~~~
+
+### One large ArUco marker
+
+Use one printed **48 mm** (black-frame side) **ID 14** tag from `DICT_4X4_50`. Seat its four pins on the 25 mm hole grid with the base flat. Viewed from above with the notch at the bottom, +X points left, +Y points toward the notch, and +Z points out of the board. The default `Center` origin is the middle mounting hole at the breadboard surface, 4.20 mm below the marker face. The fit uses the tag's four corners in both eyes across multiple ECM views. Pass `--marker-side-mm` to use a measured black-frame side.
+
+![Single ArUco mounting holes, center hole, +X/+Y axes, and example offset](docs/center-offset.png)
+
+For a target hole one grid step to the left and two steps away from the notch, use `--offset-mm 25 -50`. Count from the hole directly below the tag center.
+
+### Four rings and one ArUco
+
+Place the four concentric ring markers at the corners of a rectangle on the 25 mm grid and mount the 18 mm ArUco tag 90° clockwise in its upright holder. The four ring centers define the X and Y axes along the long and short edges, and the ArUco establishes their signs. Pass `--rectangle-holes 3 2` for a 75 × 50 mm rectangle or omit it to infer the spacing from stereo.
+
+![Four-ring target layout with ArUco, diagonal origin, and an example offset](docs/four-ring-offset.png)
+
+Measure the offset from the intersection of the rectangle's diagonals to the desired hole. With the 75 × 50 mm layout, that intersection lies between holes along X. For the hole shown above, use `--offset-mm 37.5 -50`. The 4 mm default marker height moves the origin down to the breadboard surface.

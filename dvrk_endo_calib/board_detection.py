@@ -1,4 +1,4 @@
-"""Detect the printed ArUco tag and four painted concentric rings."""
+"""Detect an ArUco tag, optionally with the four legacy concentric rings."""
 
 from dataclasses import dataclass
 
@@ -37,7 +37,7 @@ class BoardDetector:
         self.detector = (aruco.ArucoDetector(self.dictionary, self.parameters)
                          if hasattr(aruco, 'ArucoDetector') else None)
 
-    def detect(self, data, size):
+    def detect(self, data, size, *, with_rings=True):
         gray = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
         if gray is None:
             raise ValueError('Could not decode the compressed image.')
@@ -54,8 +54,9 @@ class BoardDetector:
         if len(matches) != 1:
             raise ValueError(f'Expected one ArUco tag from {sorted(self.ids)}, found {len(matches)}.')
         tag_id, tag = matches[0]
-        circles = detect_circles(gray, tag)
-        return BoardDetection(tag_id, tag, circles)
+        if not with_rings:
+            return BoardDetection(tag_id, tag, ())
+        return BoardDetection(tag_id, tag, detect_circles(gray, tag))
 
 
 def ellipse_fit(contour):
