@@ -39,7 +39,7 @@ Pass the printed square counts as `--checkerboard COLS ROWS` and the side length
 
 Each run is saved to `~/.config/dvrk_endo_calib/captures/<timestamp>/` by default. Give MATLAB that run's `left/` and `right/` folders. Images have matching sequential numbers across the two folders. The collector writes `run.yaml` at the start with the initial measured ECM pose, the source workspace, the checkerboard dimensions, and the collection settings. Use `--workspace` to select a saved workspace or `--output-dir` to change the capture parent directory.
 
-## Calibrate in MATLAB and export to ROS
+## Calibrate in MATLAB and export stereo calibration
 
 In MATLAB with the Computer Vision Toolbox, run these commands from this repository after capture finishes.
 
@@ -62,7 +62,12 @@ Calibrate in the app, review the reprojection errors, and remove outliers as nee
 save2yaml(stereoParams, runDir);
 ```
 
-`left.yaml` and `right.yaml` contain the ROS `CameraInfo` fields `D`, `K`, `R`, and `P` and use the default dVRK stereo-source camera names. Pass `LeftName` and `RightName` if your driver uses different names. The exporter computes rectification in MATLAB and centers its valid view on the raw-size canvas that ROS `image_proc` uses. `stereo_extrinsics.yaml` contains the raw left-to-right transform `T` and baseline in meters. Multiply a homogeneous point in the unrectified left optical frame by `T` to express it in the unrectified right optical frame.
+The exporter writes three files into `runDir`.
+
+- `left.yaml` and `right.yaml` contain the ROS `CameraInfo` fields `D`, `K`, `R`, and `P`, with projection translations in meters. Pass `LeftName` and `RightName` to override the default camera names.
+- `stereo_calibration.yaml` is the combined OpenCV-format file for upstream `dvrk_data stereo_rectify`. It contains the same rectification geometry, with the baseline and translations in millimeters. Its `R` and `T` transform points from the unrectified left optical frame to the unrectified right optical frame.
+
+All three files use the same rectified view, centered on the original image canvas.
 
 ## Calibrate the breadboard in ECM_base
 
